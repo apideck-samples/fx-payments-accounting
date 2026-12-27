@@ -56,6 +56,10 @@ Go live (optional):
 cp .env.example .env.local   # add APIDECK_API_KEY + APIDECK_APP_ID
 ```
 
+The API key is used only to create a Vault session, with a random consumer for
+each visitor. All other calls use the visitor's session token. Until there is a
+session, the demo shows mock data.
+
 ## The scenario
 
 **Lumen Interiors GmbH** (EUR-based) owes four overseas suppliers, each in a
@@ -129,7 +133,6 @@ No env file needed — pass query params:
 ?color=635bff                                    # brand: primary/accent color (hex) — themes the whole UI
 ?service=xero                                    # pre-select the connector
 ?embedded=1                                      # show embedded-in-ERP badges + callout (off by default)
-?consumer=acme-gmbh                              # forwarded as x-apideck-consumer-id
 ?source=apideck-samples                          # shows the "launched from" banner
 ```
 
