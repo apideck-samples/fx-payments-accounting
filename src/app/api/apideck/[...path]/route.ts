@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CHART_OF_ACCOUNTS, PAYABLES } from "@/lib/mockData";
-import { apideckProxy, hasApideckCreds } from "@/lib/apideckServer";
+import { liveApideck } from "@/lib/apideckServer";
 
 // Mock of the Apideck unified Accounting API — request/response shapes mirror
 // https://developers.apideck.com/apis/accounting. Every route returns realistic
@@ -292,42 +292,8 @@ async function route(method: "GET" | "POST", req: NextRequest, path: string[]) {
       { status: 401 }
     );
 
-  // Cookie-based runtime override — when the user picks "Mock" in the UI toggle
-  // we set apideck-mode=mock, forcing the proxy to skip the live path even when
-  // credentials are configured.
-  const cookieMode = req.cookies.get("apideck-mode")?.value;
-  const forceMock = cookieMode === "mock";
-
-  if (hasApideckCreds() && !forceMock) {
-    const url = new URL(req.url);
-    const consumerId =
-      req.headers.get("x-apideck-consumer-id") || "demo-consumer";
-    const serviceId = req.headers.get("x-apideck-service-id") || undefined;
-    const fullPath = `${path.join("/")}${url.search}`;
-    let body: unknown = undefined;
-    if (method === "POST") {
-      body = await req.json().catch(() => ({}));
-    }
-    try {
-      const { status, data } = await apideckProxy({
-        method,
-        path: fullPath,
-        consumerId,
-        serviceId,
-        body,
-      });
-      return NextResponse.json(data, {
-        status,
-        headers: { "x-apideck-source": "live" },
-      });
-    } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
-      return NextResponse.json(
-        { status_code: 502, status: "Bad Gateway", detail: message },
-        { status: 502, headers: { "x-apideck-source": "live-error" } }
-      );
-    }
-  }
+  const live = await liveApideck(req, path);
+  if (live) return live;
 
   const res = await handle(method, path.join("/"), req);
   res.headers.set("x-apideck-source", "mock");
